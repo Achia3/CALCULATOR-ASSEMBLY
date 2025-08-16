@@ -1,0 +1,207 @@
+section .data
+    menu db "=== Elden Ring Calculator ===", 10
+         db "1. Add", 10
+         db "2. Subtract", 10
+         db "3. Multiply", 10
+         db "4. Divide", 10
+         db "5. Exit", 10
+         db "Choose (1-5): ", 0
+    menu_len equ $ - menu
+
+    prompt1 db "Enter first number: ", 0
+    prompt1_len equ $ - prompt1
+
+    prompt2 db "Enter second number: ", 0
+    prompt2_len equ $ - prompt2
+
+    result_msg db "Result: ", 0
+    newline db 10, 0
+
+section .bss
+    choice resb 2
+    num1 resb 12
+    num2 resb 12
+    result resb 20
+
+section .text
+    global _start
+
+_start:
+main_loop:
+    ; Show menu
+    mov eax, 4
+    mov ebx, 1
+    mov ecx, menu
+    mov edx, menu_len
+    int 0x80
+
+    ; Read choice
+    mov eax, 3
+    mov ebx, 0
+    mov ecx, choice
+    mov edx, 2
+    int 0x80
+    mov byte [ecx+eax-1], 0   
+
+    mov al, [choice]
+    sub al, '0'
+
+    cmp al, 1
+    je add
+    cmp al, 2
+    je sub
+    cmp al, 3
+    je mul
+    cmp al, 4
+    je divi
+    cmp al, 5
+    je exit
+
+    jmp main_loop
+
+
+get_nums:
+    
+    mov eax, 4
+    mov ebx, 1
+    mov ecx, prompt1
+    mov edx, prompt1_len
+    int 0x80
+
+    mov eax, 3
+    mov ebx, 0
+    mov ecx, num1
+    mov edx, 12
+    int 0x80
+    mov byte [ecx+eax-1], 0   ; Null terminate
+    mov esi, num1
+    call str2int
+    push eax
+
+    ; Second number
+    mov eax, 4
+    mov ebx, 1
+    mov ecx, prompt2
+    mov edx, prompt2_len
+    int 0x80
+
+    mov eax, 3
+    mov ebx, 0
+    mov ecx, num2
+    mov edx, 12
+    int 0x80
+    mov byte [ecx+eax-1], 0   
+    mov esi, num2
+    call str2int
+    mov ebx, eax
+    pop eax
+    ret
+
+; === Operations ===
+add:
+    call get_nums
+    add eax, ebx
+    call print_result
+    jmp main_loop
+
+sub:
+    call get_nums
+    sub eax, ebx
+    call print_result
+    jmp main_loop
+
+mul:
+    call get_nums
+    imul eax, ebx
+    call print_result
+    jmp main_loop
+
+divi:
+    call get_nums
+    xor edx, edx
+    cmp ebx, 0
+    je main_loop
+    div ebx
+    call print_result
+    jmp main_loop
+
+; === String to Int ===
+str2int:
+    xor eax, eax
+    xor ecx, ecx
+.next_digit:
+    mov bl, [esi + ecx]
+    cmp bl, 0
+    je .done
+    cmp bl, '0'
+    jl .done
+    cmp bl, '9'
+    jg .done
+    sub bl, '0'
+    imul eax, 10
+    add eax, ebx
+    inc ecx
+    jmp .next_digit
+.done:
+    ret
+
+; === Print Result ===
+print_result:
+    mov edi, result
+    add edi, 19
+    mov byte [edi], 0
+
+    test eax, eax
+    jnz .convert
+    dec edi
+    mov byte [edi], '0'
+    jmp .show
+
+.convert:
+    mov ecx, 0        
+    cmp eax, 0
+    jge .digits
+    neg eax
+    mov ecx, 1       
+
+.digits:
+    dec edi
+    xor edx, edx
+    mov ebx, 10
+    div ebx
+    add dl, '0'
+    mov [edi], dl
+    test eax, eax
+    jnz .digits
+
+    cmp ecx, 0        
+    je .show
+    dec edi
+    mov byte [edi], '-'
+
+.show:
+    mov eax, 4
+    mov ebx, 1
+    mov ecx, result_msg
+    mov edx, 8
+    int 0x80
+
+    mov eax, 4
+    mov ebx, 1
+    mov ecx, edi
+    mov edx, result
+    add edx, 20
+    sub edx, ecx
+    int 0x80
+
+    mov eax, 4
+    mov ebx, 1
+    mov ecx, newline
+    mov edx, 2
+    int 0x80
+    ret
+
+exit:
+    mov eax, 1
+    xor ebx, ebx
+    int 0x80
